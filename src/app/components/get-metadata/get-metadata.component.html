@@ -264,7 +264,7 @@
         <div class="btn-container">
             <button
                 class="btn btn-primary"
-                [disabled]="!selectedRelease || numCovers > 0"
+                [disabled]="!selectedRelease || numCovers > 0 || fetchingArtistCountries"
                 (click)="apply(selectedRelease)"
             >
                 Apply to Files

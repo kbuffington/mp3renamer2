@@ -10,7 +10,6 @@ import { ThrottleService } from './throttle.service';
 export class CacheInterceptor implements HttpInterceptor, OnDestroy {
     private configSubscription: Subscription;
     private config: ConfigSettingsObject;
-    private lastRequestTime = 0;
     private needsCharReplacing = false;
 
     constructor(private readonly cacheService: CacheService,
@@ -41,16 +40,14 @@ export class CacheInterceptor implements HttpInterceptor, OnDestroy {
             const response = new HttpResponse({ body: cachedResponse });
             return of(response);
         } else {
-            this.throttleService.requestsInQueue++;
             const queueId = this.throttleService.getQueueId();
             const doRequest = async (req, queueId) => {
-                if (this.lastRequestTime + 1000 > Date.now()) {
-                    const delay = this.throttleService.getDelay();
+                const delay = this.throttleService.reserveSlot();
+                if (delay > 0) {
                     console.log('throttling', delay);
                     await this.sleep(delay);
                 }
                 if (this.throttleService.getQueueId() === queueId) {
-                    this.lastRequestTime = Date.now();
                     return next.handle(req)
                         .pipe(
                             map(stateEvent => {
@@ -78,7 +75,6 @@ export class CacheInterceptor implements HttpInterceptor, OnDestroy {
                             tap((stateEvent) => {
                                 if (stateEvent instanceof HttpResponse) {
                                     this.cacheService.set(req, stateEvent.clone());
-                                    this.throttleService.requestsInQueue--;
                                 }
                             }),
                         )

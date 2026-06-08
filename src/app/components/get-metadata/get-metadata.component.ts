@@ -72,6 +72,7 @@ export class GetMetadataComponent implements OnInit {
     public album = '';
     public date = '';
     public diffMatchType = DiffMatchType;
+    public fetchingArtistCountries = false;
     public fetchingReleases = false;
     public fuzzySearch = false;
     public hasCovers = false;
@@ -165,10 +166,13 @@ export class GetMetadataComponent implements OnInit {
                     const trackCredits = isVariousArtists
                         ? this.selectedRelease.tracks.flatMap(t => t.artistCredits)
                         : [];
+                    this.fetchingArtistCountries = true;
                     this.getArtistCountries([
                         ...this.selectedRelease.artistCredits,
                         ...trackCredits,
-                    ]);
+                    ]).finally(() => {
+                        this.fetchingArtistCountries = false;
+                    });
                     this.selectedRelease.tracks.forEach(track => {
                         track.relations.forEach(relation => {
                             if (relation.attributes.includes('cover')) {

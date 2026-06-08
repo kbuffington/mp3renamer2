@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
 
+const RATE_MS = 1000;
+const BURST = 5;
+
 @Injectable({ providedIn: 'root' })
 export class ThrottleService {
-    public requestsInQueue = 0;
-
     private requestQueueID = 0;
-    private lastDelay = 0;
-    private lastRequestTime = 0;
+    private nextSlotTime = 0;
 
     constructor() {}
 
@@ -16,21 +16,17 @@ export class ThrottleService {
 
     public clearQueuedRequests() {
         this.requestQueueID++;
-        this.requestsInQueue = 0;
+        this.nextSlotTime = 0;
     }
 
-    public getDelay(): number {
-        let delay = this.requestsInQueue * this.requestsInQueue * 50; // exp. delay
-        if (this.requestsInQueue > 10) {
-            delay = 5000 + (this.requestsInQueue - 10) * 1000;
-        }
-        // TODO: Come up with better solution for this
-        if (delay < this.lastDelay && Date.now() - this.lastRequestTime < 1000) {
-            // must have cleared queue and delay is too short, so wait 1s
-            delay = 1000;
-        }
-        this.lastRequestTime = Date.now();
-        this.lastDelay = delay;
+    // Reserves the next available 1-second slot and returns the delay until it.
+    // Slots are capped to at most (BURST-1) * RATE_MS in the past, so up to BURST
+    // requests can fire immediately when tokens have accumulated, then 1/s thereafter.
+    public reserveSlot(): number {
+        const now = Date.now();
+        this.nextSlotTime = Math.max(this.nextSlotTime, now - (BURST - 1) * RATE_MS);
+        const delay = Math.max(0, this.nextSlotTime - now);
+        this.nextSlotTime += RATE_MS;
         return delay;
     }
 }
