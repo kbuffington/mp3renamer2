@@ -74,7 +74,7 @@ export class MusicbrainzService {
     }
 
     public getArea(areaMBID: string): Promise<any> {
-        const uri = `${MB_BASE}area/?query=aid:${areaMBID}`;
+        const uri = `${MB_BASE}area/${areaMBID}?inc=area-rels`;
         return this.get(uri).toPromise();
     }
 
@@ -94,7 +94,7 @@ export class MusicbrainzService {
     // traverse through artist area, going up the relations until we find a country
     public async getCountry(areaMBID: string): Promise<string> {
         const resp = await this.getArea(areaMBID);
-        const areaObj = new Area(resp.areas[0]);
+        const areaObj = new Area(resp);
         if (areaObj.type === 'Country') {
             return areaObj.name;
         } else {
