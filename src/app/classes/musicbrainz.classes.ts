@@ -30,11 +30,11 @@ export class ArtistData {
 
 // object as part of artist-credit in release query
 export class Artist {
-    disambiguation: string;
-    id: string;
-    name: string;
-    sortName: string;
-    type: string;
+    disambiguation!: string;
+    id!: string;
+    name!: string;
+    sortName!: string;
+    type!: string;
 
     constructor(json: any) {
         Object.assign(this, json);
@@ -45,7 +45,7 @@ export class Artist {
 
 export class ArtistCredit {
     artist?: Artist;
-    name: string;
+    name!: string;
     joinphrase?: string;
 
     constructor(json: any) {
@@ -58,9 +58,9 @@ export class ArtistCredit {
 
 export class Label {
     catalogNum?: string;
-    id: string;
-    name: string;
-    disambiguation: string;
+    id?: string;
+    name?: string;
+    disambiguation?: string;
 
     constructor(json: any) {
         this.catalogNum = json['catalog-number'];
@@ -75,8 +75,8 @@ export class Label {
 export class LabelInfo {
     label: Label[] = [];
     allLabels = ''; // semi-colon delimited list of labels
-    catalogNumbers = [];
-    selectedCatalog: string;
+    catalogNumbers: string[] = [];
+    selectedCatalog?: string;
     labelIds: string[] = [];
 
     constructor(labels: any[]) {
@@ -90,8 +90,8 @@ export class LabelInfo {
             this.label = labels
                 .map(l => new Label(l))
                 .filter(l => {
-                    if (!this.labelIds.includes(l.id)) {
-                        this.labelIds.push(l.id);
+                    if (!this.labelIds.includes(l.id!)) {
+                        this.labelIds.push(l.id!);
                         return true;
                     }
                     return false;
@@ -105,10 +105,10 @@ export class LabelInfo {
 }
 
 export class Track {
-    id: string;
-    position: number;
-    length: number;
-    title: string;
+    id!: string;
+    position!: number;
+    length!: number;
+    title!: string;
     discNumber: number;
     relations: WorkRelation[] = [];
 
@@ -130,17 +130,16 @@ export class Track {
 
     constructor(json: any, discNumber: number, totalDiscs: number, albumArtist: string) {
         Object.assign(this, json);
-        // this.title = this.title.replace(/’/g, '\'');
         this.artistCredits = json['artist-credit'].map(ac => new ArtistCredit(ac));
         delete this['artist-credit'];
-        this.artistIDs = this.artistCredits.map(ac => ac.artist.id);
+        this.artistIDs = this.artistCredits.map(ac => ac.artist!.id);
         this.artistString = this.artistCredits.reduce((prevVal, artist: ArtistCredit, idx) => {
             return idx == 0
                 ? artist.name + (artist.joinphrase ? artist.joinphrase : '')
                 : prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
         }, '');
         if (this.artistString !== albumArtist) {
-            this.artistFilter = this.artistCredits.map(ac => ac.artist.sortName).join('; ');
+            this.artistFilter = this.artistCredits.map(ac => ac.artist!.sortName).join('; ');
             if (albumArtist === 'Various Artists' || albumArtist === 'Soundtrack') {
                 this.artistFilter += '; ' + albumArtist;
             }
@@ -152,15 +151,15 @@ export class Track {
             this.discSet = `${discNumber}/${totalDiscs}`;
         }
         this.discTrackStr = `${discNumber}-${this.position}`;
-        this.relations = json.recording.relations?.map(r => new WorkRelation(r));
+        this.relations = json.recording.relations?.map(r => new WorkRelation(r)) ?? [];
     }
 }
-export class Media {
-    format: string;
-    position: number;
-    title: string;
-    tracks: Track[];
 
+export class Media {
+    format!: string;
+    position!: number;
+    title!: string;
+    tracks: Track[];
     trackCount: number;
 
     constructor(json: any, totalMedia: number, albumArtist: string) {
@@ -191,14 +190,14 @@ export class ReleaseGroup {
 }
 
 export class Release {
-    barcode: string;
-    count: number;
+    barcode!: string;
+    count!: number;
     country: string;
-    date: string;
-    disambiguation: string;
-    id: string;
+    date!: string;
+    disambiguation!: string;
+    id!: string;
     media: Media[];
-    title: string;
+    title!: string;
 
     artistString: string;
     artistSortString: string;
@@ -226,8 +225,8 @@ export class Release {
         }, '');
         this.artistSortString = this.artistCredits.reduce((prevVal, credit: ArtistCredit, idx) => {
             return idx == 0
-                ? credit.artist.sortName + (credit?.joinphrase ?? '')
-                : prevVal + credit.artist.sortName + (credit?.joinphrase ?? '');
+                ? (credit.artist?.sortName ?? '') + (credit?.joinphrase ?? '')
+                : prevVal + (credit.artist?.sortName ?? '') + (credit?.joinphrase ?? '');
         }, '');
         this.media = json.media
             ? json.media.map(m => new Media(m, json.media.length, this.artistString))
@@ -290,8 +289,8 @@ export class WorkRelation {
         this.targetType = json.targetType;
         this.type = json.type;
         if (json.recording?.['artist-credit']) {
-            this.artistCredits = json.recording['artist-credit']?.map(ac => new ArtistCredit(ac));
-            this.artistString = this.artistCredits.reduce((prevVal, artist: ArtistCredit, idx) => {
+            this.artistCredits = json.recording['artist-credit'].map(ac => new ArtistCredit(ac));
+            this.artistString = this.artistCredits?.reduce((prevVal, artist: ArtistCredit, idx) => {
                 return idx == 0
                     ? artist.name + (artist.joinphrase ? artist.joinphrase : '')
                     : prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
@@ -302,6 +301,7 @@ export class WorkRelation {
         }
     }
 }
+
 export class Work {
     id: string;
     title: string;
