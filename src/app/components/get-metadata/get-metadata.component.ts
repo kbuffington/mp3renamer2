@@ -1,12 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { ArtistCacheService } from '@services/artist-cache.service';
 import { ArtistCredit, ArtistData, Release, Work } from '@classes/musicbrainz.classes';
 import { MusicbrainzService } from '@services/musicbrainz.service';
-import { ThrottleService } from '@services/throttle.service';
+import { RetryStatus, ThrottleService } from '@services/throttle.service';
 import { TrackService } from '@services/track.service';
 import { MetadataKey, MetadataObj, MetadataProperty } from '@classes/track.classes';
-import { throwError as observableThrowError } from 'rxjs';
 import { CacheService } from '@services/cache.service';
 import { ElectronService } from '@services/electron.service';
 import { TitleCaseService } from '@services/title-case.service';
@@ -59,22 +59,36 @@ export class ReleaseDisplay extends Release {
 
 const ONE_WEEK = 7 * 24 * 60 * 60 * 1000;
 
+export type SearchStatus = 'idle' | 'searching' | 'done' | 'empty' | 'error';
+export type ArtistStatus = 'idle' | 'loading' | 'done' | 'error';
+
+const VARIOUS_ARTISTS = ['Various Artists', 'Soundtrack'];
+const ARTIST_BATCH_SIZE = 25; // MB search returns 25 results by default
+
 @Component({
     selector: 'get-metadata',
     templateUrl: './get-metadata.component.html',
     styleUrls: ['./get-metadata.component.scss'],
     standalone: false,
 })
-export class GetMetadataComponent implements OnInit {
+export class GetMetadataComponent implements OnInit, OnDestroy {
     public releaseData: any;
     public releases: Release[] = [];
     public artist = '';
     public album = '';
     public date = '';
     public diffMatchType = DiffMatchType;
+    public artistFailures: string[] = [];
+    public artistProgress = { done: 0, total: 0, cached: 0 };
+    public artistStatus: ArtistStatus = 'idle';
     public fetchingArtistCountries = false;
+    public fetchingReleaseInfo = false;
     public fetchingReleases = false;
     public fuzzySearch = false;
+    public releaseInfoError = '';
+    public retryStatus: RetryStatus = null;
+    public searchError = '';
+    public searchStatus: SearchStatus = 'idle';
     public hasCovers = false;
     public hasVinylTracks = false;
     public numCovers = 0; // number of cover artists for album
@@ -84,6 +98,11 @@ export class GetMetadataComponent implements OnInit {
     public useVinylNumbering = false;
 
     private metadata: MetadataObj;
+    private artistFetchId = 0;
+    private releaseArtistCredits: ArtistCredit[] = [];
+    private releaseInfoId = 0;
+    private retrySubscription: Subscription;
+    private searchId = 0;
 
     constructor(
         private mb: MusicbrainzService,
@@ -105,54 +124,91 @@ export class GetMetadataComponent implements OnInit {
     }
 
     ngOnInit() {
+        this.retrySubscription = this.throttleService.retryStatus$.subscribe(
+            status => (this.retryStatus = status),
+        );
         this.metadata = this.ts.getCurrentMetadata();
-        this.artist = this.metadata.artist!.default;
-        this.album = this.metadata.album!.default;
+        this.artist = this.metadata.artist?.default ?? '';
+        this.album = this.metadata.album?.default ?? '';
         this.releaseGroup = this.metadata.MUSICBRAINZ_RELEASEGROUPID?.default ?? '';
         this.numTracks = this.ts.getNumTracks();
-        if (this.artist || this.album) {
-            this.requestMetadata().then(() => {
-                setTimeout(() => {
-                    if (!this.releases.length) {
-                        this.fuzzySearch = true;
-                        this.requestMetadata();
-                    }
-                }, 10);
+        if (this.artist || this.album || this.releaseGroup) {
+            this.requestMetadata().then(ok => {
+                // only fall back to fuzzy when the exact search succeeded but found nothing
+                if (ok && !this.releases.length && !this.fuzzySearch && !this.releaseGroup) {
+                    this.fuzzySearch = true;
+                    this.requestMetadata();
+                }
             });
         }
     }
 
-    public requestMetadata(): Promise<any> {
+    ngOnDestroy() {
+        this.retrySubscription?.unsubscribe();
+    }
+
+    /**
+     * Searches MusicBrainz for releases. Resolves true if the search completed (even with
+     * zero results), false if it failed or was superseded by a newer search.
+     */
+    public async requestMetadata(): Promise<boolean> {
+        const searchId = ++this.searchId;
         this.selectedRelease = null;
+        this.releaseInfoError = '';
+        this.resetArtistStatus();
+        this.searchError = '';
+        this.searchStatus = 'searching';
         this.fetchingReleases = true;
         this.throttleService.clearQueuedRequests();
-        return this.mb
-            .searchReleases(
+        try {
+            const data = await this.mb.searchReleases(
                 {
-                    artist: this.artist,
-                    release: this.album,
-                    date: this.date,
-                    releaseGroup: this.releaseGroup,
+                    artist: this.artist ?? '',
+                    release: this.album ?? '',
+                    date: this.date ?? '',
+                    releaseGroup: this.releaseGroup ?? '',
                 },
                 this.fuzzySearch,
-            )
-            .then(data => {
-                // set timeout so release table refreshes even if entry is cached
-                setTimeout(() => {
-                    this.fetchingReleases = false;
-                    this.releaseData = data;
-                    this.releases = data.releases?.map(r => new Release(r)) ?? [];
-                });
-            });
+            );
+            if (searchId !== this.searchId) {
+                return false; // a newer search has started; ignore stale results
+            }
+            this.releaseData = data;
+            this.releases = data?.releases?.map(r => new Release(r)) ?? [];
+            this.searchStatus = this.releases.length ? 'done' : 'empty';
+            return true;
+        } catch (error) {
+            if (searchId !== this.searchId) {
+                return false; // canceled because a newer search replaced it
+            }
+            this.releases = [];
+            this.searchError = this.getErrorMessage(error);
+            this.searchStatus = 'error';
+            console.error('MusicBrainz search failed:', error);
+            return false;
+        } finally {
+            if (searchId === this.searchId) {
+                // set timeout so release table re-renders even if the response was cached
+                setTimeout(() => (this.fetchingReleases = false));
+            }
+        }
     }
 
     public getReleaseInfo(release: Release) {
+        const requestId = ++this.releaseInfoId;
         this.hasCovers = false;
         this.selectedRelease = null;
+        this.releaseInfoError = '';
+        this.resetArtistStatus();
+        this.fetchingReleaseInfo = true;
         this.throttleService.clearQueuedRequests();
         setTimeout(() => {
             this.mb.getReleaseInfo(release.id).subscribe(
                 (release: any) => {
+                    if (requestId !== this.releaseInfoId) {
+                        return;
+                    }
+                    this.fetchingReleaseInfo = false;
                     this.numCovers = 0;
                     this.selectedRelease = new ReleaseDisplay(release, this.metadata);
                     this.hasVinylTracks = this.selectedRelease.tracks.some(
@@ -160,19 +216,17 @@ export class GetMetadataComponent implements OnInit {
                     );
                     this.useVinylNumbering = false;
                     console.log(this.selectedRelease);
-                    const isVariousArtists = ['Various Artists', 'Soundtrack'].includes(
+                    const isVariousArtists = VARIOUS_ARTISTS.includes(
                         this.selectedRelease.artistString,
                     );
                     const trackCredits = isVariousArtists
                         ? this.selectedRelease.tracks.flatMap(t => t.artistCredits)
                         : [];
-                    this.fetchingArtistCountries = true;
-                    this.getArtistCountries([
+                    this.releaseArtistCredits = [
                         ...this.selectedRelease.artistCredits,
                         ...trackCredits,
-                    ]).finally(() => {
-                        this.fetchingArtistCountries = false;
-                    });
+                    ];
+                    this.fetchArtistData();
                     this.selectedRelease.tracks.forEach(track => {
                         track.relations.forEach(relation => {
                             if (relation.attributes.includes('cover')) {
@@ -198,49 +252,127 @@ export class GetMetadataComponent implements OnInit {
                         });
                     });
                 },
-                error => this.handleError(error),
+                error => {
+                    if (requestId !== this.releaseInfoId) {
+                        return;
+                    }
+                    this.fetchingReleaseInfo = false;
+                    this.releaseInfoError = this.getErrorMessage(error);
+                    console.error('MusicBrainz release lookup failed:', error);
+                },
             );
         }, 10);
     }
 
-    private async getArtistCountries(artists: ArtistCredit[]) {
-        const artistIds = [
-            ...new Set(
-                artists
-                    .filter(
-                        a =>
-                            a.artist &&
-                            a.name !== 'Various Artists' &&
-                            a.name !== 'Soundtrack' &&
-                            !this.artistCache.has(a.artist.id),
-                    )
-                    .map(a => a.artist.id),
-            ),
-        ];
-        if (artistIds.length) {
-            const artistData = await this.mb.getArtists(artistIds);
-            for (const artist of artistData.artists) {
-                if (artist.country) {
-                    this.artistCache.set(new ArtistData(artist));
-                } else if (artist.area) {
-                    const country = await this.mb.getCountry(artist.area.id);
-                    artist.country = country;
-                    this.artistCache.set(new ArtistData(artist));
-                }
-            }
-        }
+    private resetArtistStatus() {
+        this.artistFetchId++; // abandons any in-flight artist fetch
+        this.releaseArtistCredits = [];
+        this.artistFailures = [];
+        this.artistProgress = { done: 0, total: 0, cached: 0 };
+        this.artistStatus = 'idle';
+        this.fetchingArtistCountries = false;
     }
 
-    private handleError(error: any) {
-        // In a real world app, we might use a remote logging infrastructure
-        // We'd also dig deeper into the error to get a better message
-        const errMsg = error.message
-            ? error.message
-            : error.status
-            ? `${error.status} - ${error.statusText}`
-            : 'Server error';
-        console.error(errMsg); // log to console instead
-        return observableThrowError(errMsg);
+    /**
+     * Fetches artist data (country, tags) for every artist credited on the selected release
+     * that isn't already cached. Failed lookups are not cached, so calling this again (Refresh)
+     * retries only the artists that failed.
+     */
+    public async fetchArtistData() {
+        const fetchId = ++this.artistFetchId;
+        const isStale = () => fetchId !== this.artistFetchId;
+
+        const names = new Map<string, string>(); // artist id -> name
+        this.releaseArtistCredits
+            .filter(a => a.artist?.id && !VARIOUS_ARTISTS.includes(a.name))
+            .forEach(a => names.set(a.artist!.id, a.artist!.name ?? a.name));
+        const toFetch = [...names.keys()].filter(id => !this.artistCache.has(id));
+
+        this.artistProgress = {
+            done: names.size - toFetch.length,
+            total: names.size,
+            cached: names.size - toFetch.length,
+        };
+        this.artistFailures = [];
+        if (!toFetch.length) {
+            this.artistStatus = names.size ? 'done' : 'idle';
+            return;
+        }
+        this.artistStatus = 'loading';
+        this.fetchingArtistCountries = true;
+
+        const failed: string[] = [];
+        for (let i = 0; i < toFetch.length; i += ARTIST_BATCH_SIZE) {
+            const batch = toFetch.slice(i, i + ARTIST_BATCH_SIZE);
+            let artists: any[];
+            try {
+                artists = (await this.mb.getArtists(batch))?.artists ?? [];
+            } catch (error) {
+                if (isStale()) return;
+                console.error('Artist lookup failed:', error);
+                failed.push(...batch);
+                this.artistProgress.done += batch.length;
+                continue;
+            }
+            if (isStale()) return;
+            for (const id of batch) {
+                const artist = artists.find(a => a.id === id);
+                if (artist) {
+                    try {
+                        if (!artist.country && artist.area) {
+                            artist.country = await this.mb.getCountry(artist.area.id);
+                        }
+                        if (isStale()) return;
+                        this.artistCache.set(new ArtistData(artist));
+                    } catch (error) {
+                        if (isStale()) return;
+                        console.error(`Area lookup failed for ${artist.name}:`, error);
+                        failed.push(id);
+                    }
+                } else {
+                    console.warn(`Artist ${names.get(id)} (${id}) not returned by search`);
+                }
+                this.artistProgress.done++;
+            }
+        }
+
+        this.artistFailures = failed.map(id => names.get(id) ?? id);
+        this.artistStatus = failed.length ? 'error' : 'done';
+        this.fetchingArtistCountries = false;
+    }
+
+    /** Tooltip listing each credited artist and the country found for them. */
+    public get artistSummary(): string {
+        const seen = new Set<string>();
+        return this.releaseArtistCredits
+            .filter(a => a.artist?.id && !VARIOUS_ARTISTS.includes(a.name))
+            .filter(a => !seen.has(a.artist!.id) && seen.add(a.artist!.id))
+            .map(a => {
+                const data = this.artistCache.get(a.artist!.id);
+                return `${a.artist!.name ?? a.name}: ${data ? data.country || 'no country' : 'not loaded'}`;
+            })
+            .join('\n');
+    }
+
+    private getErrorMessage(error: any): string {
+        if (error?.name === 'TimeoutError') {
+            return 'MusicBrainz did not respond in time.';
+        }
+        if (error === 'Canceled') {
+            return 'The request was canceled.';
+        }
+        switch (error?.status) {
+            case 0:
+                return 'Could not reach MusicBrainz. Check your network connection.';
+            case 400:
+                return 'MusicBrainz rejected the query (400). Try simplifying the search terms.';
+            case 503:
+                return `${error.error?.error ?? 'MusicBrainz is busy.'} (503, gave up after retrying)`;
+        }
+        if (error?.status) {
+            return `MusicBrainz returned ${error.status} ${error.statusText ?? ''}`.trim();
+        }
+        return error?.message ?? String(error ?? 'Unknown error');
     }
 
     private setMetadataVal(metadata: MetadataObj, key: MetadataKey, val: string) {

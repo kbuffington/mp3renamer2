@@ -1,14 +1,28 @@
 import { Injectable } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 
 const RATE_MS = 1000;
 const BURST = 5;
+
+export type RetryStatus = { attempt: number; maxRetries: number; delayMs: number } | null;
 
 @Injectable({ providedIn: 'root' })
 export class ThrottleService {
     private requestQueueID = 0;
     private nextSlotTime = 0;
 
+    /** Non-null while a request is waiting to retry after the server reported it was busy. */
+    public readonly retryStatus$ = new BehaviorSubject<RetryStatus>(null);
+
     constructor() {}
+
+    /**
+     * Pushes all future slots back so no requests are sent before `delayMs` has elapsed.
+     * Used when the server signals that we're being rate limited.
+     */
+    public backOff(delayMs: number) {
+        this.nextSlotTime = Math.max(this.nextSlotTime, Date.now() + delayMs);
+    }
 
     public getQueueId(): number {
         return this.requestQueueID;
