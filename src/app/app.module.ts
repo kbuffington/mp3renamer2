@@ -1,5 +1,5 @@
 import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { NgModule } from '@angular/core';
+import { NgModule, provideZoneChangeDetection } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { BrowserModule } from '@angular/platform-browser';
 import { BrowserAnimationsModule } from '@angular/platform-browser/animations';
@@ -56,8 +56,7 @@ import {
     errorStandardIcon,
     exclamationTriangleIcon,
     refreshIcon,
-} from '@cds/core/icon';
-import '@cds/core/icon/register.js';
+} from '@clr/angular/icon';
 
 ClarityIcons.addIcons(
     arrowIcon,
@@ -100,6 +99,9 @@ ClarityIcons.addIcons(
     bootstrap: [AppComponent],
     imports: [AppRoutingModule, BrowserAnimationsModule, BrowserModule, ClarityModule, FormsModule],
     providers: [
+        // Angular 21 defaults to zoneless change detection; this app relies on zone.js
+        // (IPC callbacks, timers and HTTP responses update component state directly).
+        provideZoneChangeDetection(),
         ArtistCacheService,
         CacheService,
         {
