@@ -15,6 +15,7 @@ const EXCLUDED_TAGS = [
     'guitarist',
     'musician',
     'nepo baby',
+    'old school thrash',
     'rick and morty',
     'seen live',
     'smoosh',

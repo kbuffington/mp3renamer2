@@ -1,5 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 import { Area } from '../classes/musicbrainz.classes';
 
 const MB_BASE = 'https://musicbrainz.org/ws/2/';
@@ -14,6 +16,13 @@ const RELEASE_INCLUDES = [
     'work-level-rels',
 ];
 const NON_FUZZY_FIELDS = ['date'];
+const REQUEST_TIMEOUT_MS = 30000;
+// characters with special meaning in MusicBrainz' Lucene query syntax
+const LUCENE_SPECIAL_CHARS = /[+\-&|!(){}[\]^"~*?:\\/]/g;
+
+export function escapeLucene(val: string): string {
+    return val.replace(LUCENE_SPECIAL_CHARS, '\\$&');
+}
 
 @Injectable({ providedIn: 'root' })
 export class MusicbrainzService {
@@ -43,9 +52,9 @@ export class MusicbrainzService {
             // `${MB_BASE}release/?limit=100&query=artist:(${artist.trim()}*) AND release:(${album.trim()}*)`;
             let foundVals = 0;
             Object.keys(queryParams).forEach(key => {
-                if (queryParams[key].length) {
+                if (queryParams[key]?.length) {
                     const and = foundVals > 0 ? ' AND ' : '';
-                    const val = encodeURIComponent(queryParams[key].trim());
+                    const val = encodeURIComponent(escapeLucene(queryParams[key].trim()));
                     if (NON_FUZZY_FIELDS.includes(key)) {
                         fuzzy = false;
                     }
@@ -56,12 +65,12 @@ export class MusicbrainzService {
                 }
             });
         }
-        return this.get(uri).toPromise();
+        return firstValueFrom(this.get(uri).pipe(timeout(REQUEST_TIMEOUT_MS)));
     }
 
     public getReleaseInfo(releaseMbid: string) {
         const uri = `${MB_BASE}release/${releaseMbid}?inc=${this.releaseIncludes}`;
-        return this.get(uri);
+        return this.get(uri).pipe(timeout(REQUEST_TIMEOUT_MS));
     }
 
     public getArtists(artistMBIDs: string[]): Promise<any> {
@@ -74,7 +83,7 @@ export class MusicbrainzService {
     }
 
     public getArea(areaMBID: string): Promise<any> {
-        const uri = `${MB_BASE}area/?query=aid:${areaMBID}`;
+        const uri = `${MB_BASE}area/${areaMBID}?inc=area-rels`;
         return this.get(uri).toPromise();
     }
 
@@ -94,7 +103,7 @@ export class MusicbrainzService {
     // traverse through artist area, going up the relations until we find a country
     public async getCountry(areaMBID: string): Promise<string> {
         const resp = await this.getArea(areaMBID);
-        const areaObj = new Area(resp.areas[0]);
+        const areaObj = new Area(resp);
         if (areaObj.type === 'Country') {
             return areaObj.name;
         } else {

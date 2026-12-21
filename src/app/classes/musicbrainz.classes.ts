@@ -1,10 +1,10 @@
 import { Diff } from 'diff-match-patch';
 import { countryCodes } from '../services/countries';
 
-export class ArtistTag {
+export type ArtistTag = {
     count: number;
     name: string;
-}
+};
 
 // object from artist query
 export class ArtistData {
@@ -19,7 +19,10 @@ export class ArtistData {
         this.id = json.id;
         this.name = json.name;
         this.sortName = json['sort-name'];
-        this.country = json.country?.length === 2 ? countryCodes.find(c => c.code === json.country).name : json.country;
+        this.country =
+            json.country?.length === 2
+                ? countryCodes.find(c => c.code === json.country)?.name ?? json.country
+                : json.country;
         this.type = json.type;
         this.tags = json.tags;
     }
@@ -27,11 +30,11 @@ export class ArtistData {
 
 // object as part of artist-credit in release query
 export class Artist {
-    disambiguation: string;
-    id: string;
-    name: string;
-    sortName: string;
-    type: string;
+    disambiguation!: string;
+    id!: string;
+    name!: string;
+    sortName!: string;
+    type!: string;
 
     constructor(json: any) {
         Object.assign(this, json);
@@ -42,7 +45,7 @@ export class Artist {
 
 export class ArtistCredit {
     artist?: Artist;
-    name: string;
+    name!: string;
     joinphrase?: string;
 
     constructor(json: any) {
@@ -55,9 +58,9 @@ export class ArtistCredit {
 
 export class Label {
     catalogNum?: string;
-    id: string;
-    name: string;
-    disambiguation: string;
+    id?: string;
+    name?: string;
+    disambiguation?: string;
 
     constructor(json: any) {
         this.catalogNum = json['catalog-number'];
@@ -72,8 +75,8 @@ export class Label {
 export class LabelInfo {
     label: Label[] = [];
     allLabels = ''; // semi-colon delimited list of labels
-    catalogNumbers = [];
-    selectedCatalog: string;
+    catalogNumbers: string[] = [];
+    selectedCatalog?: string;
     labelIds: string[] = [];
 
     constructor(labels: any[]) {
@@ -84,13 +87,15 @@ export class LabelInfo {
                 }
             });
             // we keep all unique catalog numbers, but remove duplicate labels
-            this.label = labels.map(l => new Label(l)).filter(l => {
-                if (!this.labelIds.includes(l.id)) {
-                    this.labelIds.push(l.id);
-                    return true;
-                }
-                return false;
-            });
+            this.label = labels
+                .map(l => new Label(l))
+                .filter(l => {
+                    if (!this.labelIds.includes(l.id!)) {
+                        this.labelIds.push(l.id!);
+                        return true;
+                    }
+                    return false;
+                });
             this.allLabels = this.label.map(l => l.name).join('; ');
             if (this.catalogNumbers.length) {
                 this.selectedCatalog = this.catalogNumbers[0];
@@ -100,10 +105,10 @@ export class LabelInfo {
 }
 
 export class Track {
-    id: string;
-    position: number;
-    length: number;
-    title: string;
+    id!: string;
+    position!: number;
+    length!: number;
+    title!: string;
     discNumber: number;
     relations: WorkRelation[] = [];
 
@@ -125,17 +130,16 @@ export class Track {
 
     constructor(json: any, discNumber: number, totalDiscs: number, albumArtist: string) {
         Object.assign(this, json);
-        // this.title = this.title.replace(/’/g, '\'');
         this.artistCredits = json['artist-credit'].map(ac => new ArtistCredit(ac));
         delete this['artist-credit'];
-        this.artistIDs = this.artistCredits.map(ac => ac.artist.id);
+        this.artistIDs = this.artistCredits.map(ac => ac.artist!.id);
         this.artistString = this.artistCredits.reduce((prevVal, artist: ArtistCredit, idx) => {
-            return idx == 0 ?
-                (artist.name + (artist.joinphrase ? artist.joinphrase : '')) :
-                prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
+            return idx == 0
+                ? artist.name + (artist.joinphrase ? artist.joinphrase : '')
+                : prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
         }, '');
         if (this.artistString !== albumArtist) {
-            this.artistFilter = this.artistCredits.map(ac => ac.artist.sortName).join('; ');
+            this.artistFilter = this.artistCredits.map(ac => ac.artist!.sortName).join('; ');
             if (albumArtist === 'Various Artists' || albumArtist === 'Soundtrack') {
                 this.artistFilter += '; ' + albumArtist;
             }
@@ -147,20 +151,22 @@ export class Track {
             this.discSet = `${discNumber}/${totalDiscs}`;
         }
         this.discTrackStr = `${discNumber}-${this.position}`;
-        this.relations = json.recording.relations?.map(r => new WorkRelation(r));
+        this.relations = json.recording.relations?.map(r => new WorkRelation(r)) ?? [];
     }
 }
-export class Media {
-    format: string;
-    position: number;
-    title: string;
-    tracks: Track[];
 
+export class Media {
+    format!: string;
+    position!: number;
+    title!: string;
+    tracks: Track[];
     trackCount: number;
 
     constructor(json: any, totalMedia: number, albumArtist: string) {
         Object.assign(this, json);
-        this.tracks = json.tracks ? json.tracks.map(t => new Track(t, this.position, totalMedia, albumArtist)) : [];
+        this.tracks = json.tracks
+            ? json.tracks.map(t => new Track(t, this.position, totalMedia, albumArtist))
+            : [];
         this.trackCount = json['track-count'];
     }
 }
@@ -184,14 +190,14 @@ export class ReleaseGroup {
 }
 
 export class Release {
-    barcode: string;
-    count: number;
+    barcode!: string;
+    count!: number;
     country: string;
-    date: string;
-    disambiguation: string;
-    id: string;
+    date!: string;
+    disambiguation!: string;
+    id!: string;
     media: Media[];
-    title: string;
+    title!: string;
 
     artistString: string;
     artistSortString: string;
@@ -203,23 +209,28 @@ export class Release {
 
     constructor(json: any) {
         Object.assign(this, json); // maybe assign all properties to avoid duplicates?
-        if (json['release-events']?.length > 1 &&
-                (this.country === 'AF' || this.country === 'AL' || this.country === 'DZ')) {
+        this.country = json.country; // only needed for type-checking purposes
+        if (
+            json['release-events']?.length > 1 &&
+            (this.country === 'AF' || this.country === 'AL' || this.country === 'DZ')
+        ) {
             // Afghanistan, Azerbaijan and Algeria are unlikely to be actual release countries
             this.country = 'XW';
         }
         this.artistCredits = json['artist-credit'].map(ac => new ArtistCredit(ac));
         this.artistString = this.artistCredits.reduce((prevVal, artist: ArtistCredit, idx) => {
-            return idx == 0 ?
-                (artist.name + (artist?.joinphrase ?? '')) :
-                prevVal + artist.name + (artist?.joinphrase ?? '');
+            return idx == 0
+                ? artist.name + (artist?.joinphrase ?? '')
+                : prevVal + artist.name + (artist?.joinphrase ?? '');
         }, '');
         this.artistSortString = this.artistCredits.reduce((prevVal, credit: ArtistCredit, idx) => {
-            return idx == 0 ?
-                (credit.artist.sortName + (credit?.joinphrase ?? '')) :
-                prevVal + credit.artist.sortName + (credit?.joinphrase ?? '');
+            return idx == 0
+                ? (credit.artist?.sortName ?? '') + (credit?.joinphrase ?? '')
+                : prevVal + (credit.artist?.sortName ?? '') + (credit?.joinphrase ?? '');
         }, '');
-        this.media = json.media ? json.media.map(m => new Media(m, json.media.length, this.artistString)) : [];
+        this.media = json.media
+            ? json.media.map(m => new Media(m, json.media.length, this.artistString))
+            : [];
         this.media.forEach(m => {
             this.tracks.push(...m.tracks);
         });
@@ -255,8 +266,9 @@ export class Area {
         this.id = json.id;
         this.name = json.name;
         this.type = json.type;
-        if (json['relation-list']?.length) {
-            // TODO: is it possible for relation-list to have more than one element?
+        if (json.relations?.length) {
+            this.relations = json.relations.map(r => new AreaRelation(r));
+        } else if (json['relation-list']?.length) {
             this.relations = json['relation-list'][0].relations.map(r => new AreaRelation(r));
         }
     }
@@ -277,11 +289,11 @@ export class WorkRelation {
         this.targetType = json.targetType;
         this.type = json.type;
         if (json.recording?.['artist-credit']) {
-            this.artistCredits = json.recording['artist-credit']?.map(ac => new ArtistCredit(ac));
-            this.artistString = this.artistCredits.reduce((prevVal, artist: ArtistCredit, idx) => {
-                return idx == 0 ?
-                    (artist.name + (artist.joinphrase ? artist.joinphrase : '')) :
-                    prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
+            this.artistCredits = json.recording['artist-credit'].map(ac => new ArtistCredit(ac));
+            this.artistString = this.artistCredits?.reduce((prevVal, artist: ArtistCredit, idx) => {
+                return idx == 0
+                    ? artist.name + (artist.joinphrase ? artist.joinphrase : '')
+                    : prevVal + artist.name + (artist.joinphrase ? artist.joinphrase : '');
             }, '');
         }
         if (json.work) {
@@ -289,6 +301,7 @@ export class WorkRelation {
         }
     }
 }
+
 export class Work {
     id: string;
     title: string;
