@@ -52,16 +52,24 @@ import {
     infoCircleIcon,
     searchIcon,
     copyIcon,
+    checkCircleIcon,
+    errorStandardIcon,
+    exclamationTriangleIcon,
+    refreshIcon,
 } from '@cds/core/icon';
 import '@cds/core/icon/register.js';
 
 ClarityIcons.addIcons(
     arrowIcon,
     checkIcon,
+    checkCircleIcon,
     timesIcon,
     cogIcon,
     copyIcon,
+    errorStandardIcon,
+    exclamationTriangleIcon,
     infoCircleIcon,
+    refreshIcon,
     libraryIcon,
     searchIcon,
     switchIcon,
