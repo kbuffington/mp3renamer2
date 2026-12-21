@@ -27,8 +27,24 @@ let mainWindow;
 
 console.log('Command-line args:', process.argv.slice(app.isPackaged ? 1 : 2));
 
+// MusicBrainz requires a meaningful User-Agent identifying the application; requests with
+// generic browser user agents are throttled much more aggressively (HTTP 503 "server is busy").
+// See https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
+const MB_CONTACT = ''; // URL or email MusicBrainz can use to reach the app's maintainer
+const MB_USER_AGENT = `mp3renamer2/${app.getVersion()}${MB_CONTACT ? ` ( ${MB_CONTACT} )` : ''}`;
+
+function setMusicBrainzUserAgent(ses) {
+    const filter = { urls: ['https://musicbrainz.org/*', 'https://*.musicbrainz.org/*'] };
+    ses.webRequest.onBeforeSendHeaders(filter, (details, callback) => {
+        details.requestHeaders['User-Agent'] = MB_USER_AGENT;
+        callback({ requestHeaders: details.requestHeaders });
+    });
+}
+
 function createWindow() {
     const ses = session.fromPartition('persist:name', { cache: true });
+    setMusicBrainzUserAgent(session.defaultSession);
+    setMusicBrainzUserAgent(ses);
 
     // Create the browser window.
     mainWindow = new BrowserWindow({
