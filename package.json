@@ -32,7 +32,7 @@
     "node-id3tag": "^0.9.8"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^20.3.26",
+    "@angular-devkit/build-angular": "^22.3.2",
     "@angular/animations": "^20.3.21",
     "@angular/cli": "^20.3.26",
     "@angular/common": "^20.3.21",
