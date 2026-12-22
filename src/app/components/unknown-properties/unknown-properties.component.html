@@ -1,6 +1,7 @@
 <div class="grid-container">
 	<h6 class="title">Unknown Properties</h6>
 	<clr-datagrid class="datagrid-compact unknown-props-datagrid"
+			clrDgSelectionType="multi"
 			[(clrDgSelected)]="selected"
 			(clrDgSelectedChange)="selectionChanged($event)">
 

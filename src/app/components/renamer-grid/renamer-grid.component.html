@@ -1,6 +1,7 @@
 <div class="grid-container">
 	<clr-datagrid *ngIf="!loadingFiles"
 			class="datagrid-compact"
+			clrDgSelectionType="multi"
 			[(clrDgSelected)]="selected"
 			(clrDgSelectedChange)="selectionChanged($event)">
 

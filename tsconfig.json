@@ -16,10 +16,6 @@
     "types": [
       "jasmine"
     ],
-    "lib": [
-      "es2020",
-      "dom"
-    ],
     "paths": {
       "@classes/*": [
         "./src/app/classes/*"
