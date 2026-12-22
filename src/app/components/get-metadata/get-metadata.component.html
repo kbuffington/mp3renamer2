@@ -47,7 +47,50 @@
                     Clear Cache
                 </button>
             </div>
-            <clr-datagrid id="releases-datagrid" class="datagrid-compact" *ngIf="!fetchingReleases">
+            <div class="search-status" [ngSwitch]="searchStatus">
+                <div *ngSwitchCase="'searching'" class="searching">
+                    <clr-spinner clrInline>Searching</clr-spinner>
+                    Searching MusicBrainz{{ fuzzySearch ? ' (fuzzy)' : '' }}…
+                    <span *ngIf="retryStatus" class="retrying">
+                        MusicBrainz is busy, retrying ({{ retryStatus.attempt }}/{{
+                            retryStatus.maxRetries
+                        }}) in {{ (retryStatus.delayMs / 1000).toFixed(0) }}s
+                    </span>
+                </div>
+                <div *ngSwitchCase="'error'" class="alert alert-danger alert-sm" role="alert">
+                    <div class="alert-items">
+                        <div class="alert-item static">
+                            <div class="alert-icon-wrapper">
+                                <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+                            </div>
+                            <span class="alert-text">Search failed: {{ searchError }}</span>
+                            <div class="alert-actions">
+                                <button class="btn btn-sm btn-link" (click)="requestMetadata()">
+                                    Retry
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div *ngSwitchCase="'empty'" class="alert alert-warning alert-sm" role="alert">
+                    <div class="alert-items">
+                        <div class="alert-item static">
+                            <div class="alert-icon-wrapper">
+                                <cds-icon class="alert-icon" shape="exclamation-triangle"></cds-icon>
+                            </div>
+                            <span class="alert-text">
+                                No releases found.
+                                {{ fuzzySearch ? 'Try different search terms.' : 'Try enabling fuzzy search or different search terms.' }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <clr-datagrid
+                id="releases-datagrid"
+                class="datagrid-compact"
+                *ngIf="!fetchingReleases && searchStatus !== 'error'"
+            >
                 <clr-dg-column [clrDgField]="'artistString'" class="artist"
                     >Artist Credit</clr-dg-column
                 >
@@ -257,14 +300,66 @@
             </clr-datagrid>
         </div>
         <ng-template #noSelectedRelease>
-            <div class="selected-release"></div>
+            <div class="selected-release">
+                <div class="search-status searching" *ngIf="fetchingReleaseInfo">
+                    <clr-spinner clrInline>Loading</clr-spinner>
+                    Loading release details…
+                    <span *ngIf="retryStatus" class="retrying">
+                        MusicBrainz is busy, retrying ({{ retryStatus.attempt }}/{{
+                            retryStatus.maxRetries
+                        }})
+                    </span>
+                </div>
+                <div class="alert alert-danger alert-sm" role="alert" *ngIf="releaseInfoError">
+                    <div class="alert-items">
+                        <div class="alert-item static">
+                            <div class="alert-icon-wrapper">
+                                <cds-icon class="alert-icon" shape="error-standard"></cds-icon>
+                            </div>
+                            <span class="alert-text">
+                                Could not load release: {{ releaseInfoError }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </ng-template>
     </div>
     <footer>
+        <div class="artist-status" *ngIf="selectedRelease" [ngSwitch]="artistStatus">
+            <ng-container *ngSwitchCase="'loading'">
+                <clr-spinner clrInline>Loading</clr-spinner>
+                Fetching artist info ({{ artistProgress.done }}/{{ artistProgress.total }})…
+                <span *ngIf="retryStatus" class="retrying">
+                    MusicBrainz busy, retrying ({{ retryStatus.attempt }}/{{
+                        retryStatus.maxRetries
+                    }})
+                </span>
+            </ng-container>
+            <span *ngSwitchCase="'done'" class="done" [title]="artistSummary">
+                <cds-icon shape="check-circle" solid></cds-icon>
+                Artist info loaded ({{ artistProgress.total }}
+                {{ artistProgress.total === 1 ? 'artist' : 'artists' }}{{
+                    artistProgress.cached ? ', ' + artistProgress.cached + ' cached' : ''
+                }})
+            </span>
+            <ng-container *ngSwitchCase="'error'">
+                <span class="failed" [title]="artistSummary">
+                    <cds-icon shape="exclamation-triangle" solid></cds-icon>
+                    <span class="text">
+                        Artist info failed for {{ artistFailures.length }} of
+                        {{ artistProgress.total }}: {{ artistFailures.join(', ') }}
+                    </span>
+                </span>
+                <button class="btn btn-sm btn-outline refresh-btn" (click)="fetchArtistData()">
+                    <cds-icon shape="refresh"></cds-icon> Refresh
+                </button>
+            </ng-container>
+        </div>
         <div class="btn-container">
             <button
                 class="btn btn-primary"
-                [disabled]="!selectedRelease || numCovers > 0"
+                [disabled]="!selectedRelease || numCovers > 0 || fetchingArtistCountries"
                 (click)="apply(selectedRelease)"
             >
                 Apply to Files

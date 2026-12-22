@@ -92,6 +92,31 @@ describe('MusicbrainzService', () => {
             await p;
         });
 
+        it('escapes Lucene special characters in values', async () => {
+            const p = service.searchReleases({ artist: 'AC/DC', release: 'Live: 1992' }, false);
+            const req = httpMock.expectOne(r => r.url.includes('query='));
+            const decoded = decodeURIComponent(req.request.url);
+            expect(decoded).toContain('artist:AC\\/DC');
+            expect(decoded).toContain('release:Live\\: 1992');
+            req.flush({});
+            await p;
+        });
+
+        it('tolerates undefined query values', async () => {
+            const p = service.searchReleases({ artist: 'Beatles', release: undefined });
+            const req = httpMock.expectOne(r => r.url.includes('query='));
+            expect(req.request.url).not.toContain('release:');
+            req.flush({});
+            await p;
+        });
+
+        it('rejects when the request errors', async () => {
+            const p = service.searchReleases({ artist: 'Beatles' });
+            const req = httpMock.expectOne(r => r.url.includes('query='));
+            req.flush('busy', { status: 503, statusText: 'Service Unavailable' });
+            await expectAsync(p).toBeRejectedWith(jasmine.objectContaining({ status: 503 }));
+        });
+
         it('URL-encodes values that contain spaces', async () => {
             const p = service.searchReleases({ release: 'Abbey Road' });
             const req = httpMock.expectOne(r => r.url.includes('query='));
