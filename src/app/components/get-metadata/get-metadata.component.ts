@@ -119,7 +119,8 @@ export class GetMetadataComponent implements OnInit, OnDestroy {
     public copyCatalog() {
         const val = this.selectedRelease?.labelInfo?.selectedCatalog;
         if (val) {
-            this.electronService.remote.clipboard.writeText(val);
+            // Electron 44+ removed the clipboard module from the renderer
+            navigator.clipboard.writeText(val).catch(err => console.error('Copy failed:', err));
         }
     }
 

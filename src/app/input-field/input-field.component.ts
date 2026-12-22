@@ -69,7 +69,10 @@ export class InputFieldComponent implements OnInit {
         const target = $event.target as HTMLInputElement;
         target.select();
         if (this.copyToClipboard && target.value) {
-            this.electronService.remote.clipboard.writeText(target.value);
+            // Electron 44+ removed the clipboard module from the renderer
+            navigator.clipboard
+                .writeText(target.value)
+                .catch(err => console.error('Copy failed:', err));
             this.showCopied = true;
         }
         setTimeout(() => {
