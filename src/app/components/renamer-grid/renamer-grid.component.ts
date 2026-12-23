@@ -2,7 +2,11 @@ import { Component, Input, NgZone, OnChanges, OnDestroy, OnInit, SimpleChanges }
 import { ElectronService } from '@services/electron.service';
 
 import { TrackService } from '../../services/track.service';
-import { MetadataObj } from '../../classes/track.classes';
+import { ValuesWrittenService } from '../../services/values-written.service';
+import { MetadataKey, MetadataObj } from '../../classes/track.classes';
+
+// grid columns (by editing index) that hold tag values, as opposed to the filename
+const TAG_COLUMNS: Record<number, MetadataKey> = { 1: 'artist', 2: 'title', 3: 'trackNumber' };
 
 export class TrackObj {
     meta: {
@@ -32,9 +36,13 @@ export class RenamerGridComponent implements OnInit, OnDestroy, OnChanges {
     public menuTopLeftPosition = { x: '0px', y: '0px' };
 
     private menuRow: number;
+    // tag value of each cell when its edit began, keyed by `${property}-${index}`. Per cell because
+    // clicking another cell starts that edit before the previous cell's valueChange arrives.
+    private editStartValues = new Map<string, string>();
 
     constructor(private electronService: ElectronService,
                 private ts: TrackService,
+                private valuesWrittenService: ValuesWrittenService,
                 private zone: NgZone) {}
 
     ngOnInit() {
@@ -72,6 +80,10 @@ export class RenamerGridComponent implements OnInit, OnDestroy, OnChanges {
     startEditing(index: number, col: number) {
         this.clearEditing();
         this.editing[index][col] = true;
+        const key = TAG_COLUMNS[col];
+        if (key) {
+            this.editStartValues.set(`${key}-${index}`, this.metadata[key]?.values[index]);
+        }
     }
 
     selectionChanged(selection: TrackObj[]) {
@@ -79,13 +91,20 @@ export class RenamerGridComponent implements OnInit, OnDestroy, OnChanges {
         this.ts.updateSelectedTracks(selectedTracks.sort());
     }
 
-    public updateMetadata(index?: number, property?: string) {
+    public updateMetadata(index: number, property: MetadataKey) {
+        const value = this.metadata[property]?.values[index];
         if (property === 'title') {
             // needed to handle multi-try/stage guessing for delete & find/replace
-            console.log(this.metadata.title.origValues[index], this.metadata.title.values[index]);
-            this.metadata.title.origValues[index] = this.metadata.title.values[index];
+            this.metadata.title.origValues[index] = value;
         }
         this.ts.setMetadata(this.metadata);
+        // editable-cell emits whenever editing ends, even with no change (Enter or Escape), and
+        // often twice per edit, so compare against the cell's last known value and update it.
+        const cell = `${property}-${index}`;
+        if (this.editStartValues.has(cell) && value !== this.editStartValues.get(cell)) {
+            this.valuesWrittenService.markDirty();
+        }
+        this.editStartValues.set(cell, value);
     }
 
     public onRightClick(event: MouseEvent, index: number) {

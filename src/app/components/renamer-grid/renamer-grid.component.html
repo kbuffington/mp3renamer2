@@ -31,7 +31,7 @@
 					[attr.data-tooltip]="metadata.artist.values[i]"
 					(click)="startEditing(i, 1)">
 				<editable-cell [(value)]="metadata.artist.values[i]"
-					(valueChange)="updateMetadata()"
+					(valueChange)="updateMetadata(i, 'artist')"
 					[(editing)]="editing[i][1]">
 				</editable-cell>
 			</clr-dg-cell>
@@ -48,6 +48,7 @@
 					[ngClass]="{'editing': editing[i][3]}"
 					(click)="startEditing(i, 3)">
 				<editable-cell [(value)]="metadata.trackNumber.values[i]"
+					(valueChange)="updateMetadata(i, 'trackNumber')"
 					[(editing)]="editing[i][3]">
 				</editable-cell>
 			</clr-dg-cell>
