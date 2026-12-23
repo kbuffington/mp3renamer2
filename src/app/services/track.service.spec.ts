@@ -186,6 +186,30 @@ describe('TrackService', () => {
         });
     });
 
+    describe('loadTracks()', () => {
+        beforeEach(() => {
+            service.deleteString = 'del';
+            service.findString = 'find';
+            service.replaceString = 'repl';
+        });
+
+        it('clears the delete, find and replace strings and loads the tracks', () => {
+            service.loadTracks([makeTrack('a.mp3', '/Music/'), makeTrack('b.mp3', '/Music/')]);
+            expect([service.deleteString, service.findString, service.replaceString]).toEqual(['', '', '']);
+            expect(service.getNumTracks()).toBe(2);
+        });
+
+        it('is not triggered by resetting tags', () => {
+            service.setTracks([makeTrack('a.mp3', '/Music/')]);
+            service.resetTrackData();
+            expect([service.deleteString, service.findString, service.replaceString]).toEqual([
+                'del',
+                'find',
+                'repl',
+            ]);
+        });
+    });
+
     describe('clearTracks()', () => {
         it('empties the track list', () => {
             service.setTracks([makeTrack('song.mp3', '/Music/')]);

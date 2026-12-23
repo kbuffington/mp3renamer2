@@ -89,6 +89,14 @@ export class TrackService implements OnDestroy {
         this.valuesWrittenService.markWritten();
     }
 
+    /** Loads newly read files: like setTracks, but also clears the per-folder title edit strings. */
+    public loadTracks(tracks: Track[]) {
+        this.deleteString = '';
+        this.findString = '';
+        this.replaceString = '';
+        this.setTracks(tracks);
+    }
+
     public resetTrackData() {
         this.setTracks(this.trackDataBackup);
     }

@@ -54,7 +54,7 @@ export class AppComponent implements OnInit, OnDestroy {
             }
         }
         this.electronService.ipcRenderer?.on('files', (event, json) => {
-            this.ts.setTracks(json);
+            this.ts.loadTracks(json);
         });
     }
 

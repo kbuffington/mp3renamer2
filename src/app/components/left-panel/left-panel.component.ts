@@ -1,4 +1,13 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import {
+    Component,
+    EventEmitter,
+    Input,
+    OnChanges,
+    OnDestroy,
+    OnInit,
+    Output,
+    SimpleChanges,
+} from '@angular/core';
 import { TrackService } from '@services/track.service';
 import { ValuesWrittenService } from '@services/values-written.service';
 import { Subscription } from 'rxjs';
@@ -10,7 +19,7 @@ import { MetadataObj, MetadataProperty } from '../../classes/track.classes';
     styleUrls: ['./left-panel.component.scss'],
     standalone: false
 })
-export class LeftPanelComponent implements OnInit, OnDestroy {
+export class LeftPanelComponent implements OnInit, OnChanges, OnDestroy {
     @Input() tracks: any[] = [];
     @Input() showArtist = false;
 
@@ -38,6 +47,15 @@ export class LeftPanelComponent implements OnInit, OnDestroy {
         this.metadataSubscription = this.ts.getMetadata().subscribe(m => {
             this.metadata = m;
         });
+    }
+
+    ngOnChanges(changes: SimpleChanges) {
+        if (changes.tracks) {
+            // loading files clears these in TrackService (see loadTracks)
+            this.deleteString = this.ts.deleteString;
+            this.findString = this.ts.findString;
+            this.replaceString = this.ts.replaceString;
+        }
     }
 
     ngOnDestroy() {
