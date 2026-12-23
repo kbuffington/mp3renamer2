@@ -38,6 +38,9 @@ export class MetadataProperty {
     public defaultChanged = false; // has initial value of useDefault changed, or has default value changed?
     public values: string[] = [];
     public origValues: string[] = []; // copy of values used for resetting
+    // values currently in the files: set on load, updated after each write. Written back when
+    // overwrite is off. (origValues can't be used: title editing/guessing rewrites it.)
+    public fileValues?: string[];
     public write = true; // whether to write this property to the file
 
     public get default() {

@@ -247,6 +247,7 @@ export class TrackService implements OnDestroy {
             metaProp.origValue = metaProp.default;
         });
         metaProp.origValues = [...metaProp.values];
+        metaProp.fileValues = [...metaProp.values];
         metaProp.values.forEach(t => {
             if (t !== metaProp.default && metaProp.default !== undefined) {
                 metaProp.different = true;
@@ -501,7 +502,12 @@ export class TrackService implements OnDestroy {
                                 value = obj.values[i];
                             }
                         } else {
-                            value = obj.origValues[i];
+                            // keep what's in the file. NodeID3 write() replaces the whole tag,
+                            // so the current value has to be written back rather than omitted.
+                            value = (obj.fileValues ?? obj.origValues)[i];
+                        }
+                        if (obj.fileValues) {
+                            obj.fileValues[i] = value ?? '';
                         }
                         if (value) {
                             if (obj.multiValue && value.includes('; ')) {

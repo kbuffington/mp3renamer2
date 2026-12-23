@@ -496,4 +496,65 @@ describe('TrackService', () => {
             expect(service.getCurrentTracks()[1].meta.filename).toBe('02.mp3');
         });
     });
+
+    // ── setTagData ──────────────────────────────────────────────────────────
+
+    describe('setTagData()', () => {
+        let writeTags: jasmine.Spy;
+
+        beforeEach(() => {
+            writeTags = jasmine.createSpy('writeTags');
+            (TestBed.inject(ElectronService) as any).main.writeTags = writeTags;
+            service.setTracks([makeTrack('01.mp3', '/Music/'), makeTrack('02.mp3', '/Music/')]);
+            const title = makeProp(['Old One', 'Old Two']);
+            title.fileValues = ['Old One', 'Old Two'];
+            service.setMetadata({ title, artist: makeProp(['Artist', 'Artist'], true) });
+            service.updateSelectedTracks([0, 1]);
+        });
+
+        const writtenTitles = () => writeTags.calls.mostRecent().args[1].map(f => f.title);
+
+        // what renamer-grid does when a title is edited: it also moves the guess baseline
+        const editTitles = (titles: string[]) => {
+            const title = service.getCurrentMetadata().title!;
+            title.values = [...titles];
+            title.origValues = [...titles];
+        };
+
+        it('writes edited titles when title overwrite is on', () => {
+            editTitles(['New One', 'New Two']);
+            service.setTagData();
+            expect(writtenTitles()).toEqual(['New One', 'New Two']);
+        });
+
+        it('writes back the titles in the files when title overwrite is off', () => {
+            editTitles(['New One', 'New Two']);
+            service.getCurrentMetadata().title!.overwrite = false;
+            service.setTagData();
+            expect(writtenTitles()).toEqual(['Old One', 'Old Two']);
+            expect(writeTags.calls.mostRecent().args[1].map(f => f.artist)).toEqual([
+                'Artist',
+                'Artist',
+            ]);
+
+            service.setTagData();
+            expect(writtenTitles()).toEqual(['Old One', 'Old Two']);
+        });
+
+        it('keeps the last written titles when overwrite is turned off after a write', () => {
+            editTitles(['New One', 'New Two']);
+            service.setTagData();
+
+            editTitles(['Newer One', 'Newer Two']);
+            service.getCurrentMetadata().title!.overwrite = false;
+            service.setTagData();
+            expect(writtenTitles()).toEqual(['New One', 'New Two']);
+        });
+
+        it('resets title overwrite to on when files are loaded again', () => {
+            service.getCurrentMetadata().title!.overwrite = false;
+            service.setTracks([makeTrack('01.mp3', '/Music/')]);
+            expect(service.getCurrentMetadata().title!.overwrite).toBeTrue();
+        });
+    });
 });

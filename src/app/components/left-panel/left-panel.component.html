@@ -49,6 +49,17 @@
 			<label>Toggle Track Artists</label>
 		</clr-checkbox-wrapper>
 	</clr-checkbox-container>
+
+	<!-- metadata.title is recreated on every file load, so this resets to checked each time -->
+	<clr-checkbox-container class="options-block" *ngIf="metadata?.title">
+		<clr-checkbox-wrapper>
+			<input type="checkbox" clrCheckbox
+				name="writeTitlesToggle"
+				id="writeTitlesToggle"
+				[(ngModel)]="metadata.title.overwrite">
+			<label>Write track titles</label>
+		</clr-checkbox-wrapper>
+	</clr-checkbox-container>
 </div>
 
 <conflict-modal
