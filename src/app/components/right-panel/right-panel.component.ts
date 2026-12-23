@@ -138,6 +138,16 @@ export class RightPanelComponent implements OnInit, OnDestroy {
         this.valuesWrittenService.markDirty();
     }
 
+    /** Sets the artist country for all tracks (same as editing the field). */
+    public setArtistCountry(country: string) {
+        const metadata = this.ts.getCurrentMetadata();
+        metadata.ARTISTCOUNTRY!.default = country;
+        metadata.ARTISTCOUNTRY!.defaultChanged = true;
+        metadata.ARTISTCOUNTRY!.useDefault = true;
+        this.ts.setMetadata(metadata);
+        this.valuesWrittenService.markDirty();
+    }
+
     public setLabel(label: string) {
         const metadata = this.ts.getCurrentMetadata();
         metadata.LABEL!.default = label;

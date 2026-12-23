@@ -134,20 +134,34 @@
                                 </input-field>
                             </div>
                         </div>
-                        <input-field
-                            label="Art. Country:"
-                            [(value)]="metadata.ARTISTCOUNTRY"
-                            [inputType]="inputTypes.Country"
-                            (showConflicts)="
-                                showConflict(
-                                    metadata.ARTISTCOUNTRY,
-                                    'Artist Country',
-                                    false,
-                                    'artist'
-                                )
-                            "
-                        >
-                        </input-field>
+                        <div class="flex-container">
+                            <input-field
+                                label="Art. Country:"
+                                [(value)]="metadata.ARTISTCOUNTRY"
+                                [inputType]="inputTypes.Country"
+                                (showConflicts)="
+                                    showConflict(
+                                        metadata.ARTISTCOUNTRY,
+                                        'Artist Country',
+                                        false,
+                                        'artist'
+                                    )
+                                "
+                            >
+                            </input-field>
+                            <button
+                                class="btn btn-outline btn-sm btn-xs"
+                                (click)="setArtistCountry('United States')"
+                            >
+                                US
+                            </button>
+                            <button
+                                class="btn btn-outline btn-sm btn-xs"
+                                (click)="setArtistCountry('United Kingdom')"
+                            >
+                                GB
+                            </button>
+                        </div>
                         <!-- <input-field label="Art. Country:" [(value)]="metadata.ARTISTCOUNTRY" (showConflicts)="showConflict(metadata.xxx, '')"></input-field> -->
                         <input-field
                             label="Release Type:"
