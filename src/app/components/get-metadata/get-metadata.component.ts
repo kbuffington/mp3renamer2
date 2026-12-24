@@ -435,6 +435,9 @@ export class GetMetadataComponent implements OnInit, OnDestroy {
                 metadata.DISCSUBTITLE!.values[track.metadataFoundIndex] =
                     release.media[track.discNumber - 1].title ?? '';
                 metadata.ARTISTFILTER!.values[track.metadataFoundIndex] = track.artistFilter;
+                if (metadata.MUSICBRAINZ_TRACKID && track.recordingId) {
+                    metadata.MUSICBRAINZ_TRACKID.values[track.metadataFoundIndex] = track.recordingId;
+                }
                 if (track.originalArtist) {
                     metadata.originalArtist!.values[track.metadataFoundIndex] =
                         track.originalArtist;
@@ -460,6 +463,9 @@ export class GetMetadataComponent implements OnInit, OnDestroy {
         this.setNewDefault(metadata, 'partOfSet');
         this.setNewDefault(metadata, 'DISCSUBTITLE');
         this.setNewDefault(metadata, 'ARTISTFILTER');
+        if (metadata.MUSICBRAINZ_TRACKID) {
+            this.setNewDefault(metadata, 'MUSICBRAINZ_TRACKID');
+        }
         if (needsAlbumArtist) {
             this.setNewDefault(metadata, 'ARTISTCOUNTRY');
         } else {

@@ -126,6 +126,8 @@ export class Track {
     metadataArtist?: string;
     metadataTitle?: string; // title found in metadata
     originalArtist?: string;
+    // recording MBID. foobar2000/Picard store this as MUSICBRAINZ_TRACKID; `id` is the release track MBID
+    recordingId?: string;
     time: string;
 
     constructor(json: any, discNumber: number, totalDiscs: number, albumArtist: string) {
@@ -152,6 +154,7 @@ export class Track {
         }
         this.discTrackStr = `${discNumber}-${this.position}`;
         this.relations = json.recording.relations?.map(r => new WorkRelation(r)) ?? [];
+        this.recordingId = json.recording?.id;
     }
 }
 

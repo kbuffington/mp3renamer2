@@ -32,6 +32,7 @@ export const knownProperties: Map<string, PropertyInfo> = new Map([
     ['LABEL',                       { write: true, userDefined: true, multiValue: true, alias: 'label', useDefault: true }],
     ['MUSICBRAINZ_ARTISTID',        { write: true, userDefined: true, multiValue: true, useDefault: true }],
     ['MUSICBRAINZ_RELEASEGROUPID',  { write: true, userDefined: true, multiValue: true, useDefault: true }],
+    ['MUSICBRAINZ_TRACKID',         { write: true, userDefined: true, multiValue: false }], // recording MBID, per track
     ['MUSICBRAINZ_LABELID',         { write: false, userDefined: true, multiValue: true }],
     ['RELEASETYPE',                 { write: true, userDefined: true, multiValue: true, useDefault: true }],
     ['RELEASECOUNTRY',              { write: true, userDefined: true, multiValue: true, useDefault: true }],

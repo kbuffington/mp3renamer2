@@ -73,6 +73,7 @@ export type MetadataObj = {
     MUSICBRAINZ_ARTISTID?: MetadataProperty;
     MUSICBRAINZ_LABELID?: MetadataProperty;
     MUSICBRAINZ_RELEASEGROUPID?: MetadataProperty;
+    MUSICBRAINZ_TRACKID?: MetadataProperty;
     originalArtist?: MetadataProperty;
     originalReleaseDate?: MetadataProperty;
     partOfSet?: MetadataProperty; // disc

@@ -1,4 +1,5 @@
-import { ArtistCredit } from '@classes/musicbrainz.classes';
+import { ArtistCredit, Track } from '@classes/musicbrainz.classes';
+import { MetadataProperty } from '@classes/track.classes';
 import { ArtistCacheService } from '@services/artist-cache.service';
 import { MusicbrainzService } from '@services/musicbrainz.service';
 import { GetMetadataComponent } from './get-metadata.component';
@@ -148,6 +149,83 @@ describe('GetMetadataComponent', () => {
             await first;
             expect(cache.has('a1')).toBeFalse();
             expect(component.artistStatus).toBe('idle');
+        });
+    });
+
+    describe('apply()', () => {
+        const KEYS = [
+            'artist', 'album', 'date', 'title', 'partOfSet', 'originalArtist', 'originalReleaseDate',
+            'performerInfo', 'artistSortOrder', 'CATALOGNUMBER', 'EDITION', 'LABEL', 'RELEASECOUNTRY',
+            'RELEASETYPE', 'MUSICBRAINZ_RELEASEGROUPID', 'MUSICBRAINZ_ARTISTID', 'MUSICBRAINZ_LABELID',
+            'MUSICBRAINZ_TRACKID', 'DISCSUBTITLE', 'ARTISTFILTER', 'ARTISTCOUNTRY',
+        ];
+        const makeProp = (values: string[]) => {
+            const p = new MetadataProperty();
+            p.values = [...values];
+            p.default = values[0];
+            return p;
+        };
+        const makeTrack = (position: number, recordingId: string) =>
+            new Track(
+                {
+                    id: `track-${position}`,
+                    position,
+                    title: `Song ${position}`,
+                    length: 180000,
+                    'artist-credit': [{ name: 'Band', artist: { id: 'band-id', name: 'Band' } }],
+                    recording: { id: recordingId },
+                },
+                1,
+                1,
+                'Band',
+            );
+
+        let metadata: any;
+        let ts: jasmine.SpyObj<any>;
+
+        beforeEach(() => {
+            metadata = {};
+            KEYS.forEach(k => (metadata[k] = makeProp(['', '', ''])));
+            metadata.MUSICBRAINZ_TRACKID = makeProp(['', '', 'existing-id']);
+            ts = jasmine.createSpyObj('TrackService', ['getCurrentMetadata', 'setMetadata']);
+            ts.getCurrentMetadata.and.returnValue(metadata);
+            component = new GetMetadataComponent(
+                mb,
+                jasmine.createSpyObj('Router', ['navigate']),
+                artistCache,
+                null as any,
+                null as any,
+                null as any,
+                null as any,
+                ts,
+                jasmine.createSpyObj('ValuesWrittenService', ['markDirty']),
+            );
+        });
+
+        it('writes the recording MBID of each matched track as MUSICBRAINZ_TRACKID, per track', () => {
+            const tracks = [makeTrack(1, 'rec-1'), makeTrack(2, 'rec-2')];
+            tracks[0].metadataFoundIndex = 0;
+            tracks[1].metadataFoundIndex = 1;
+            const release: any = {
+                artistString: 'Band',
+                artistSortString: 'Band',
+                title: 'Album',
+                date: '2020',
+                country: 'US',
+                disambiguation: '',
+                releaseGroup: { primaryType: 'Album', id: 'rg', firstReleaseDate: '2020' },
+                artistCredits: [{ artist: { id: 'band-id' } }],
+                media: [{ title: '' }],
+                tracks,
+            };
+
+            component.apply(release);
+
+            const prop = metadata.MUSICBRAINZ_TRACKID;
+            // third file wasn't matched to a release track, so it keeps its existing value
+            expect(prop.values).toEqual(['rec-1', 'rec-2', 'existing-id']);
+            expect(prop.useDefault).toBeFalse();
+            expect(ts.setMetadata).toHaveBeenCalledWith(metadata);
         });
     });
 });
